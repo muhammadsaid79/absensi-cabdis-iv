@@ -1431,9 +1431,6 @@ elif st.session_state.role in ["Superadmin", "Admin Cuti"]:
 
                 if st.session_state.get('konfirmasi_izin_pending'):
                     popup_konfirmasi_izin(st.session_state['konfirmasi_izin_pending'])
-                    if col_k2.button("❌ BATAL", key="btn_batal_izin", width="stretch"):
-                        st.session_state['konfirmasi_izin_pending'] = None
-                        st.rerun()
 
         if st.session_state.role != "Superadmin":
             st.stop()
