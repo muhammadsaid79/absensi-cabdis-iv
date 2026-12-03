@@ -1384,9 +1384,12 @@ elif st.session_state.role in ["Superadmin", "Admin Cuti"]:
 
                 if st.session_state.get('konfirmasi_izin_pending'):
                     p = st.session_state['konfirmasi_izin_pending']
+                    tgl_m_str = p['tgl_mulai'].strftime('%Y/%m/%d')
+                    tgl_s_str = p['tgl_selesai'].strftime('%Y/%m/%d')
                     st.warning(
-                        f"⚠️ **GAZA/JEDDAH PERIKSA KEMBALI ASN {p['nama']} NIP {p['nip']} {p['sekolah']} "
-                        f"{p['jenis_izin']} mulai tanggal {p['tgl_mulai'].strftime('%Y/%m/%d')} sampai dengan tanggal {p['tgl_selesai'].strftime('%Y/%m/%d')}**\n\n"
+                        f"⚠️ **GAZA/JEDDAH PERIKSA KEMBALI**\n\n"
+                        f"ASN :red[***{p['nama']} NIP {p['nip']}***] {p['sekolah']} :red[***{p['jenis_izin']}***] "
+                        f"mulai tanggal :red[***{tgl_m_str}***] sampai dengan tanggal :red[***{tgl_s_str}***]\n\n"
                         f"**apakah anda YAKIN MENYIMPANNYA?**"
                     )
                     col_k1, col_k2 = st.columns(2)
