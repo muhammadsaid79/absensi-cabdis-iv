@@ -1351,70 +1351,65 @@ elif st.session_state.role in ["Superadmin", "Admin Cuti"]:
                 st.success(f"👤 Data Ditemukan: **{peg_izin['name']}** ({peg_izin['school_name']})")
                 
                 with st.form("form_pengajuan_izin"):
-                    jenis_izin = st.selectbox("Pilih Jenis Izin:", ["Cuti", "Sakit", "Dinas Luar", "Izin"])
+                    jenis_izin = st.selectbox("Pilih Jenis Izin:", ["Cuti", "Sakit", "Dinas Luar", "Izin"], index=None, placeholder="Pilih Jenis Izin...")
                     
                     col_t1, col_t2 = st.columns(2)
                     with col_t1:
-                        tgl_mulai_izin = st.date_input("Mulai Tanggal:")
+                        tgl_mulai_izin = st.date_input("Mulai Tanggal:", value=None)
                     with col_t2:
-                        tgl_selesai_izin = st.date_input("Sampai Tanggal:")
+                        tgl_selesai_izin = st.date_input("Sampai Tanggal:", value=None)
                         
-                    keterangan_izin = st.text_area("Kolom Isian / Keterangan Izin:")
-                    
-                    # Upload PDF telah dihapus untuk menghemat storage Supabase
+                    keterangan_izin = st.text_area("Kolom Isian / Keterangan Izin:", value="")
                     
                     btn_kirim_izin = st.form_submit_button("KIRIM 🚀", type="primary")
                     
                     if btn_kirim_izin:
-                        if tgl_mulai_izin > tgl_selesai_izin:
+                        if jenis_izin is None or tgl_mulai_izin is None or tgl_selesai_izin is None or not keterangan_izin.strip():
+                            st.error("❌ DITOLAK: Semua kolom wajib diisi terlebih dahulu!")
+                        elif tgl_mulai_izin > tgl_selesai_izin:
                             st.error("❌ Tanggal selesai tidak boleh mendahului tanggal mulai.")
                         else:
-                            # === CEK DUPLIKASI IZIN SEBELUM SIMPAN ===
-                            try:
-                                cek_duplikat = supabase.table('absensi')\
-                                    .select('tanggal, status')\
-                                    .eq('nip', nip_target)\
-                                    .gte('tanggal', tgl_mulai_izin.strftime('%Y-%m-%d'))\
-                                    .lte('tanggal', tgl_selesai_izin.strftime('%Y-%m-%d'))\
-                                    .in_('status', ['CUTI', 'SAKIT', 'DINAS LUAR', 'IZIN LAINNYA'])\
-                                    .execute()
-                                
-                                if cek_duplikat.data and len(cek_duplikat.data) > 0:
-                                    status_bentrok = cek_duplikat.data[0]['status']
-                                    tgl_bentrok = cek_duplikat.data[0]['tanggal']
-                                    st.error(f"❌ DITOLAK: ASN tersebut sudah ada {status_bentrok} ditanggal {tgl_bentrok} yang anda input!")
-                                    st.stop() # Menghentikan proses agar tidak tersimpan
-                            except Exception as e:
-                                pass # Lanjut jika gagal query agar tidak memblokir aplikasi
-                                
-                            # === LANJUT KE PROSES INSERT (TANPA UPLOAD PDF) ===
-                            try:
-                                delta_days = (tgl_selesai_izin - tgl_mulai_izin).days + 1
-                                records_izin = []
-                                
-                                for i in range(delta_days):
-                                    current_date = tgl_mulai_izin + datetime.timedelta(days=i)
-                                    if current_date.weekday() < 5:
-                                        records_izin.append({
-                                            'nip': nip_target,
-                                            'nama': peg_izin['name'],
-                                            'sekolah': peg_izin['school_name'],
-                                            'tanggal': current_date.strftime('%Y-%m-%d'),
-                                            'jam': '-',
-                                            'status': jenis_izin.upper(),
-                                            'foto_bukti': None  # Tidak ada file foto_bukti
-                                        })
-                                        
-                                if records_izin:
-                                    supabase.table('absensi').insert(records_izin).execute()
-                                    st.success(f"✅ Pengajuan {jenis_izin} berhasil dikirim dan dicatat untuk {len(records_izin)} hari kerja!")
-                                    st.session_state['nip_izin_target'] = None 
-                                    time.sleep(1.5)
-                                    st.rerun()
-                                else:
-                                    st.warning("⚠️ Rentang tanggal yang dipilih hanya mencakup akhir pekan.")
-                            except Exception as e:
-                                st.error(f"Gagal memproses pengajuan izin: {e}")
+                            cek_duplikat = supabase.table('absensi').select('tanggal, status').eq('nip', nip_target)\
+                                .gte('tanggal', tgl_mulai_izin.strftime('%Y-%m-%d')).lte('tanggal', tgl_selesai_izin.strftime('%Y-%m-%d'))\
+                                .in_('status', ['CUTI', 'SAKIT', 'DINAS LUAR', 'IZIN LAINNYA', 'IZIN']).execute()
+                            
+                            if cek_duplikat.data:
+                                st.error(f"❌ DITOLAK: ASN tersebut sudah ada {cek_duplikat.data[0]['status']} ditanggal {cek_duplikat.data[0]['tanggal']} yang anda input!")
+                            else:
+                                st.session_state['konfirmasi_izin_pending'] = {
+                                    'nip': nip_target, 'nama': peg_izin['name'], 'sekolah': peg_izin['school_name'],
+                                    'jenis_izin': jenis_izin, 'tgl_mulai': tgl_mulai_izin, 'tgl_selesai': tgl_selesai_izin
+                                }
+                                st.rerun()
+
+                if st.session_state.get('konfirmasi_izin_pending'):
+                    p = st.session_state['konfirmasi_izin_pending']
+                    st.warning(
+                        f"⚠️ **GAZA/JEDDAH PERIKSA KEMBALI ASN {p['nama']} NIP {p['nip']} {p['sekolah']} "
+                        f"{p['jenis_izin']} mulai tanggal {p['tgl_mulai'].strftime('%Y/%m/%d')} sampai dengan tanggal {p['tgl_selesai'].strftime('%Y/%m/%d')}**\n\n"
+                        f"**apakah anda YAKIN MENYIMPANNYA?**"
+                    )
+                    col_k1, col_k2 = st.columns(2)
+                    if col_k1.button("✅ OKESI", key="btn_okesi_izin", type="primary", width="stretch"):
+                        delta_days = (p['tgl_selesai'] - p['tgl_mulai']).days + 1
+                        records_izin = [
+                            {
+                                'nip': p['nip'], 'nama': p['nama'], 'sekolah': p['sekolah'],
+                                'tanggal': (p['tgl_mulai'] + datetime.timedelta(days=i)).strftime('%Y-%m-%d'),
+                                'jam': '-', 'status': p['jenis_izin'].upper(), 'foto_bukti': None
+                            }
+                            for i in range(delta_days) if (p['tgl_mulai'] + datetime.timedelta(days=i)).weekday() < 5
+                        ]
+                        if records_izin:
+                            supabase.table('absensi').insert(records_izin).execute()
+                            st.success(f"✅ Pengajuan {p['jenis_izin']} berhasil disimpan ({len(records_izin)} hari kerja)!")
+                            st.session_state['konfirmasi_izin_pending'] = None
+                            st.session_state['nip_izin_target'] = None
+                            time.sleep(1.5)
+                            st.rerun()
+                    if col_k2.button("❌ BATAL", key="btn_batal_izin", width="stretch"):
+                        st.session_state['konfirmasi_izin_pending'] = None
+                        st.rerun()
 
         if st.session_state.role != "Superadmin":
             st.stop()
