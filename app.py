@@ -1382,16 +1382,31 @@ elif st.session_state.role in ["Superadmin", "Admin Cuti"]:
                                 }
                                 st.rerun()
 
-                if st.session_state.get('konfirmasi_izin_pending'):
-                    p = st.session_state['konfirmasi_izin_pending']
+                @st.dialog("⚠️ KONFIRMASI PENYIMPANAN IZIN")
+                def popup_konfirmasi_izin(p):
                     tgl_m_str = p['tgl_mulai'].strftime('%Y/%m/%d')
                     tgl_s_str = p['tgl_selesai'].strftime('%Y/%m/%d')
-                    st.warning(
-                        f"⚠️ **GAZA/JEDDAH PERIKSA KEMBALI**\n\n"
-                        f"ASN :red[***{p['nama']} NIP {p['nip']}***] {p['sekolah']} :red[***{p['jenis_izin']}***] "
-                        f"mulai tanggal :red[***{tgl_m_str}***] sampai dengan tanggal :red[***{tgl_s_str}***]\n\n"
-                        f"**apakah anda YAKIN MENYIMPANNYA?**"
+                    st.markdown(
+                        f"""
+                        <div style="background-color: #DCFCE7; border: 2px solid #16A34A; border-radius: 10px; padding: 16px; color: #000000; font-size: 15px; line-height: 1.6;">
+                            <div style="font-weight: 800; font-size: 16px; margin-bottom: 10px; color: #000000;">
+                                ⚠️ GAZA/JEDDAH PERIKSA KEMBALI
+                            </div>
+                            <div style="color: #000000; margin-bottom: 12px;">
+                                ASN <span style="color: #DC2626; font-weight: 900; font-style: italic;">{p['nama']} NIP {p['nip']}</span>
+                                {p['sekolah']}
+                                <span style="color: #DC2626; font-weight: 900; font-style: italic;">{p['jenis_izin']}</span>
+                                mulai tanggal <span style="color: #DC2626; font-weight: 900; font-style: italic;">{tgl_m_str}</span>
+                                sampai dengan tanggal <span style="color: #DC2626; font-weight: 900; font-style: italic;">{tgl_s_str}</span>
+                            </div>
+                            <div style="font-weight: 800; color: #000000;">
+                                apakah anda YAKIN MENYIMPANNYA?
+                            </div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True
                     )
+                    st.write("")
                     col_k1, col_k2 = st.columns(2)
                     if col_k1.button("✅ OKESI", key="btn_okesi_izin", type="primary", width="stretch"):
                         delta_days = (p['tgl_selesai'] - p['tgl_mulai']).days + 1
@@ -1405,11 +1420,17 @@ elif st.session_state.role in ["Superadmin", "Admin Cuti"]:
                         ]
                         if records_izin:
                             supabase.table('absensi').insert(records_izin).execute()
-                            st.success(f"✅ Pengajuan {p['jenis_izin']} berhasil disimpan ({len(records_izin)} hari kerja)!")
                             st.session_state['konfirmasi_izin_pending'] = None
                             st.session_state['nip_izin_target'] = None
+                            st.success(f"✅ Pengajuan {p['jenis_izin']} berhasil disimpan ({len(records_izin)} hari kerja)!")
                             time.sleep(1.5)
                             st.rerun()
+                    if col_k2.button("❌ BATAL", key="btn_batal_izin", width="stretch"):
+                        st.session_state['konfirmasi_izin_pending'] = None
+                        st.rerun()
+
+                if st.session_state.get('konfirmasi_izin_pending'):
+                    popup_konfirmasi_izin(st.session_state['konfirmasi_izin_pending'])
                     if col_k2.button("❌ BATAL", key="btn_batal_izin", width="stretch"):
                         st.session_state['konfirmasi_izin_pending'] = None
                         st.rerun()
