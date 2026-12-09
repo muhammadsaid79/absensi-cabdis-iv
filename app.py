@@ -1506,9 +1506,12 @@ elif st.session_state.role in ["Superadmin", "Admin Cuti"]:
                             st.error(f"❌ Gagal menyimpan absen manual: {e}")
                             
     # ------------------------------------------
-    # 7.5. MENU ABSENSI MASSAL (KHUSUS SUPERADMIN)
+    # 7.5. MENU ABSENSI MASSAL (TERKUNCI KHUSUS)
     # ------------------------------------------
     elif menu_superadmin == "📋 Absensi Massal":
+        if st.session_state.role == "Superadmin" and not st.session_state.get('menu_khusus_unlocked', False):
+            tampilkan_form_kunci_khusus("Absensi Massal")
+            st.stop()
         st.markdown("### 📋 Absensi Massal Pegawai Per Sekolah")
         st.caption("Isi seluruh parameter di bawah ini secara lengkap untuk menampilkan daftar pegawai ASN sekolah.")
 
