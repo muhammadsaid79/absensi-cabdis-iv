@@ -1527,16 +1527,16 @@ elif st.session_state.role in ["Superadmin", "Admin Cuti"]:
             with col_m1:
                 tgl_massal = st.date_input("Tanggal Absensi:", value=None)
             with col_m2:
-                jam_massal = st.time_input("Jam Absensi:", value=None)
+                jam_masuk_massal = st.time_input("Jam Masuk:", value=None)
             with col_m3:
-                status_massal = st.selectbox("Status Absensi:", ["Masuk", "Pulang"], index=None, placeholder="Pilih Masuk / Pulang")
+                jam_pulang_massal = st.time_input("Jam Pulang:", value=None)
                 
             btn_cari_massal = st.form_submit_button("🔍 Cari Pegawai", type="primary")
 
         if btn_cari_massal:
             # Validasi ketat: tolak jika ada satu saja kolom yang kosong
-            if not sekolah_massal.strip() or tgl_massal is None or jam_massal is None or status_massal is None:
-                st.error("❌ DITOLAK: Nama Sekolah, Tanggal, Jam, dan Status (Masuk/Pulang) wajib diisi semua sebelum mencari!")
+            if not sekolah_massal.strip() or tgl_massal is None or jam_masuk_massal is None or jam_pulang_massal is None:
+                st.error("❌ DITOLAK: Nama Sekolah, Tanggal Absensi, Jam Masuk, dan Jam Pulang wajib diisi semua sebelum mencari!")
                 st.session_state['massal_pegawai_list'] = []
                 st.session_state['massal_params'] = None
             else:
@@ -1556,8 +1556,8 @@ elif st.session_state.role in ["Superadmin", "Admin Cuti"]:
                             'sekolah': sekolah_clean,
                             'tanggal': tgl_massal.strftime('%Y-%m-%d'),
                             'tanggal_tampil': tgl_massal.strftime('%d-%m-%Y'),
-                            'jam': jam_massal.strftime('%H:%M'),
-                            'status_label': status_massal
+                            'jam_masuk': jam_masuk_massal.strftime('%H:%M'),
+                            'jam_pulang': jam_pulang_massal.strftime('%H:%M')
                         }
                         # Reset seluruh centang ke posisi kosong saat pencarian baru
                         st.session_state['chk_all_massal'] = False
@@ -1575,8 +1575,8 @@ elif st.session_state.role in ["Superadmin", "Admin Cuti"]:
             st.info(
                 f"🏫 **Sekolah:** {params['sekolah']} | "
                 f"📅 **Tanggal:** {params['tanggal_tampil']} | "
-                f"🕒 **Jam:** {params['jam']} WITA | "
-                f"📌 **Status:** {params['status_label']} (**{len(list_peg)} Pegawai**)"
+                f"📥 **Jam Masuk:** {params['jam_masuk']} WITA | "
+                f"📤 **Jam Pulang:** {params['jam_pulang']} WITA (**{len(list_peg)} Pegawai**)"
             )
 
             # Fungsi otomatis saat kotak Ceklis All diklik
@@ -1609,55 +1609,71 @@ elif st.session_state.role in ["Superadmin", "Admin Cuti"]:
                     pegawai_terpilih.append(p)
 
             st.markdown("---")
-            if st.button(f"🚀 Kirim Absensi Massal ({len(pegawai_terpilih)} Pegawai Terpilih)", type="primary"):
+            if st.button(f"🚀 Kirim Absensi Masuk & Pulang ({len(pegawai_terpilih)} Pegawai Terpilih)", type="primary"):
                 if not pegawai_terpilih:
                     st.warning("⚠️ Silakan centang minimal 1 pegawai (atau klik Ceklis All) sebelum menekan Kirim.")
                 else:
                     try:
-                        # Konversi 'Masuk' -> 'DATANG' dan 'Pulang' -> 'PULANG' agar sinkron dengan rumus Rekap Absensi
-                        status_db = "DATANG" if params['status_label'] == "Masuk" else "PULANG"
-                        
-                        # Cek data yang sudah terabsen pada tanggal & status tersebut agar tidak dobel
-                        cek_ada = supabase.table('absensi').select('nip')\
+                        # Cek data DATANG & PULANG yang sudah ada pada tanggal tersebut agar tidak dobel
+                        cek_ada = supabase.table('absensi').select('nip, status')\
                             .ilike('sekolah', f"%{params['sekolah']}%")\
                             .eq('tanggal', params['tanggal'])\
-                            .eq('status', status_db).execute()
-                        nip_sudah_absen = {str(row['nip']).strip() for row in (cek_ada.data or [])}
+                            .in_('status', ['DATANG', 'PULANG']).execute()
+                        
+                        sudah_datang = {str(r['nip']).strip() for r in (cek_ada.data or []) if str(r.get('status', '')).upper() == 'DATANG'}
+                        sudah_pulang = {str(r['nip']).strip() for r in (cek_ada.data or []) if str(r.get('status', '')).upper() == 'PULANG'}
 
                         records_to_insert = []
-                        dilewati = 0
+                        jml_datang_baru = 0
+                        jml_pulang_baru = 0
+                        
                         for p_sel in pegawai_terpilih:
                             nip_clean = str(p_sel['nip']).strip()
-                            if nip_clean in nip_sudah_absen:
-                                dilewati += 1
-                                continue
-                            records_to_insert.append({
-                                'nip': nip_clean,
-                                'nama': p_sel.get('name', ''),
-                                'sekolah': p_sel.get('school_name', params['sekolah']),
-                                'tanggal': params['tanggal'],
-                                'jam': params['jam'],
-                                'status': status_db,
-                                'jarak_m': 'Absen Massal Admin',
-                                'foto_bukti': None
-                            })
+                            nama_peg = p_sel.get('name', '')
+                            sek_peg = p_sel.get('school_name', params['sekolah'])
+                            
+                            if nip_clean not in sudah_datang:
+                                records_to_insert.append({
+                                    'nip': nip_clean,
+                                    'nama': nama_peg,
+                                    'sekolah': sek_peg,
+                                    'tanggal': params['tanggal'],
+                                    'jam': params['jam_masuk'],
+                                    'status': 'DATANG',
+                                    'jarak_m': 'Absen Massal Admin',
+                                    'foto_bukti': None
+                                })
+                                jml_datang_baru += 1
+                                
+                            if nip_clean not in sudah_pulang:
+                                records_to_insert.append({
+                                    'nip': nip_clean,
+                                    'nama': nama_peg,
+                                    'sekolah': sek_peg,
+                                    'tanggal': params['tanggal'],
+                                    'jam': params['jam_pulang'],
+                                    'status': 'PULANG',
+                                    'jarak_m': 'Absen Massal Admin',
+                                    'foto_bukti': None
+                                })
+                                jml_pulang_baru += 1
 
                         if records_to_insert:
-                            # Kirim sekaligus dalam 1 paket request (sangat hemat kuota)
+                            # Kirim sekaligus (DATANG & PULANG) dalam 1 paket request agar hemat kuota
                             supabase.table('absensi').insert(records_to_insert).execute()
                             
-                            status_upper = params['status_label'].upper()
                             sekolah_upper = params['sekolah'].upper()
-                            teks_notif = f"ABSENSI MANUAL {status_upper} {sekolah_upper} sebanyak {len(records_to_insert)} pegawai"
-                            if dilewati > 0:
-                                teks_notif += f" ({dilewati} pegawai dilewati karena sudah tercatat absen sebelumnya)"
+                            teks_notif = (
+                                f"ABSENSI MASSAL {sekolah_upper} ({params['tanggal_tampil']}) BERHASIL: "
+                                f"{jml_datang_baru} Masuk ({params['jam_masuk']}) & {jml_pulang_baru} Pulang ({params['jam_pulang']})"
+                            )
                                 
                             st.session_state['massal_notif_konfirmasi'] = teks_notif
                             st.session_state['massal_pegawai_list'] = []
                             st.session_state['massal_params'] = None
                             st.rerun()
                         else:
-                            st.warning(f"⚠️ Seluruh pegawai yang dipilih ({dilewati} orang) sudah memiliki catatan absen **{params['status_label']}** pada tanggal {params['tanggal_tampil']}.")
+                            st.warning(f"⚠️ Seluruh pegawai yang dipilih sudah memiliki catatan absen Masuk & Pulang pada tanggal {params['tanggal_tampil']}.")
                     except Exception as e:
                         st.error(f"❌ Gagal mengirim absensi massal: {e}")
                         
