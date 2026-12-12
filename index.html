@@ -748,19 +748,9 @@
         }
 
         // ========================================================
-        // TAMBAHAN FITUR LIVENESS DETECTION (ANTI FOTO PALSU)
+        // AMBIL FOTO LANGSUNG TANPA TANTANGAN GELENG KEPALA
         // ========================================================
-        let livenessSelesai = false;
-        let jenisTantangan = "";
-        let tahapMenoleh = false; // Penanda apakah ASN sudah menoleh sebelumnya
-
-        // Fungsi bantu untuk menghitung jarak titik wajah
-        function hitungJarakLiveness(p1, p2) {
-            return Math.sqrt(Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2));
-        }
-
         async function ambilFoto() {
-            const btnFoto = document.getElementById('btn-foto');
             const aiStatus = document.getElementById('ai-status');
 
             if (!isAiLoaded) {
@@ -769,87 +759,8 @@
                 return;
             }
 
-            // PENGECUALIAN CADAR: Langsung lolos tanpa tantangan gerakan
-            if (isCadarPegawai) {
-                lanjutkanProsesAsli();
-                return;
-            }
-
-            // TANTANGAN UNTUK ASN NON-CADAR (Hanya Kiri & Kanan)
-            // Pilih tantangan secara acak
-            const daftarTantangan = ["GELENG KE KIRI", "GELENG KE KANAN"];
-            jenisTantangan = daftarTantangan[Math.floor(Math.random() * daftarTantangan.length)];
-            
-            livenessSelesai = false;
-            tahapMenoleh = false; // Reset tahap menoleh
-
-            btnFoto.classList.add('hidden');
-            document.getElementById('btn-ulang').classList.remove('hidden');
-            
-            // Tampilkan instruksi ke user
-            aiStatus.className = "p-3 bg-blue-100 border-2 border-blue-500 text-blue-800 rounded-lg text-center text-sm font-bold animate-pulse";
-            aiStatus.innerHTML = `🛡️ BUKTIKAN ANDA ASLI:<br>Silakan <strong>${jenisTantangan}</strong>!`;
-
-            cekLivenessRealTime();
+            lanjutkanProsesAsli();
         }
-
-        async function cekLivenessRealTime() {
-            if (livenessSelesai) return; // Hentikan loop jika sudah selesai / dibatalkan
-            
-            const video = document.getElementById('webcam');
-            const aiStatus = document.getElementById('ai-status');
-
-            try {
-                // Deteksi wajah langsung dari aliran video
-                const deteksi = await faceapi.detectSingleFace(video).withFaceLandmarks();
-                
-                if (deteksi) {
-                    const points = deteksi.landmarks.positions;
-                    let lolos = false;
-
-                    if (jenisTantangan === "GELENG KE KIRI" || jenisTantangan === "GELENG KE KANAN") {
-                        const hidung = points[30];
-                        const pipiKiri = points[2];
-                        const pipiKanan = points[14];
-                        const jarakKiri = hitungJarakLiveness(hidung, pipiKiri);
-                        const jarakKanan = hitungJarakLiveness(hidung, pipiKanan);
-
-                        // Langkah A: Cek apakah ASN sudah menoleh
-                        if (!tahapMenoleh && (jarakKiri < jarakKanan * 0.4 || jarakKanan < jarakKiri * 0.4)) {
-                            tahapMenoleh = true;
-                            aiStatus.innerHTML = "Bagus! Sekarang kembali <strong>HADAP LURUS KE KAMERA</strong>...";
-                        }
-
-                        // Langkah B: Jika sudah menoleh, tunggu sampai posisi wajah kembali simetris (menghadap depan)
-                        if (tahapMenoleh) {
-                            const bedaJarak = Math.abs(jarakKiri - jarakKanan);
-                            if (bedaJarak < 20) { // Toleransi wajah sudah lurus ke depan
-                                lolos = true;
-                            }
-                        }
-                    } 
-
-                    // Jika gerakan terdeteksi / wajah sudah lurus
-                    if (lolos) {
-                        livenessSelesai = true;
-                        aiStatus.className = "p-2 bg-emerald-100 border border-emerald-500 text-emerald-800 rounded text-center text-xs font-bold";
-                        aiStatus.innerHTML = "✅ Gerakan Terverifikasi! Sedang memotret...";
-                        
-                        // Beri jeda 0.5 detik agar ekspresi/posisi ASN benar-benar tenang, lalu jepret
-                        setTimeout(lanjutkanProsesAsli, 500); 
-                        return;
-                    }
-                }
-            } catch (e) {
-                // Abaikan error frame dan terus looping
-            }
-
-            // Looping terus (60fps) sampai ASN melakukan gerakan
-            if (!livenessSelesai) {
-                requestAnimationFrame(cekLivenessRealTime);
-            }
-        }
-
 
         // ========================================================
         // PROSES ASLI (LOGIKA LAMA DIAMBIL UTUH DARI AMBILFOTO)
@@ -912,9 +823,8 @@
             video.classList.add('hidden');
             preview.classList.remove('hidden');
 
-            // Hapus baris ini karena tombol sudah di-handle di fungsi ambilFoto() 
-            // btnFoto.classList.add('hidden');
-            // document.getElementById('btn-ulang').classList.remove('hidden');
+            document.getElementById('btn-foto').classList.add('hidden');
+            document.getElementById('btn-ulang').classList.remove('hidden');
             document.getElementById('btn-kirim-container').classList.add('hidden');
 
             if (!isAiLoaded) {
@@ -996,8 +906,7 @@
         }
 
         function ulangFoto() {
-            // Hentikan proses deteksi gerakan jika user membatalkan (klik ulang foto)
-            livenessSelesai = true;
+            const video = document.getElementById('webcam');
 
             const video = document.getElementById('webcam');
             const preview = document.getElementById('photo-preview');
