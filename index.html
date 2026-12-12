@@ -35,7 +35,7 @@
     <!-- ========================================== -->
     <div id="splash-screen" class="fixed inset-0 bg-white z-[9999] flex items-center justify-center p-4 transition-opacity duration-700">
         <!-- Atribut muted, autoplay, playsinline WAJIB agar video bisa otomatis diputar di semua browser -->
-        <video id="splash-video" src="loading.mp4" autoplay muted playsinline class="max-w-[90vw] max-h-[85vh] w-auto h-auto object-contain"></video>
+        <video id="splash-video" src="loading.mp4?v=3" preload="auto" autoplay muted playsinline class="max-w-[90vw] max-h-[85vh] w-auto h-auto object-contain"></video>
     </div>
     <!-- ========================================== -->
     <div class="relative bg-white p-6 rounded-xl shadow-lg w-full max-w-md border border-slate-200">
@@ -453,6 +453,8 @@
             const splashVideo = document.getElementById('splash-video');
 
             function hilangkanSplash() {
+                const mainBox = document.getElementById('main-app-box');
+                if (mainBox) mainBox.classList.remove('hidden');
                 if (splashScreen) {
                     splashScreen.style.opacity = '0'; // Efek transisi menghilang
                     setTimeout(() => {
