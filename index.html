@@ -939,6 +939,22 @@
         }
 
         async function kirimPresensi(jenisStatus) {
+            // --- VALIDASI JAM ABSEN (WITA - HEMAT KUOTA, 0 REQUEST SUPABASE) ---
+            const nowWitaCek = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Makassar" }));
+            const totalMenit = (nowWitaCek.getHours() * 60) + nowWitaCek.getMinutes();
+            const batasPagi = (5 * 60) + 30;  // 05:30 = 330 menit
+            const batasSiang = 12 * 60;       // 12:00 = 720 menit
+
+            if (jenisStatus === 'DATANG' && (totalMenit < batasPagi || totalMenit >= batasSiang)) {
+                alert("⚠️ TOMBOL ABSEN DATANG AKTIF PUKUL 05.30 s.d 12.00 silahkan periksa Jam terlebih dahulu");
+                return;
+            }
+            if (jenisStatus === 'PULANG' && totalMenit < batasSiang) {
+                alert("⚠️ TOMBOL ABSEN PULANG AKTIF PUKUL 12.00 silahkan periksa Jam terlebih dahulu");
+                return;
+            }
+            // ------------------------------------------------------------------
+
             if (!lokasiValid) {
                 alert(`❌ Presensi ditolak! Lokasi Anda berada di luar radius sekolah (${jarakUserKeSekolah}m) atau GPS belum terdeteksi.`);
                 return;
