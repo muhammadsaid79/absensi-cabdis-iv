@@ -243,6 +243,43 @@
         const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ1bHZ3dW11aGx6emVod2tpYnVwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA2ODYzNzMsImV4cCI6MjEwNjI2MjM3M30.-zFMHuGQRiPsBEsgOINZI4r6tEeUTFgnMcX4CN85t8Y';
 
         const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // ==========================================
+        // KONFIGURASI GOOGLE DRIVE SIDAK (APPS SCRIPT)
+        // ==========================================
+        const GDRIVE_SCRIPT_URL = '[https://script.google.com/macros/s/AKfycbx7Dc1mHFIT83GRIuLt9h2NK5lJpZ0LqWkNK9md0Wp3K7wxLQqUG0nc3OcQy12xpLsr/exec](https://script.google.com/macros/s/AKfycbx7Dc1mHFIT83GRIuLt9h2NK5lJpZ0LqWkNK9md0Wp3K7wxLQqUG0nc3OcQy12xpLsr/exec)';
+        const GDRIVE_SECRET_TOKEN = 'PATUH_CABDIS4_2026_x9K2mPqR';
+
+        function kirimFotoSidakKeDrive(blob, nip, jenisStatus) {
+            try {
+                const reader = new FileReader();
+                reader.onloadend = function () {
+                    const base64Data = reader.result.split(',')[1];
+                    const nowWita = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Makassar" }));
+                    const yyyy = nowWita.getFullYear();
+                    const mm = String(nowWita.getMonth() + 1).padStart(2, '0');
+                    const dd = String(nowWita.getDate()).padStart(2, '0');
+                    const tglWita = `${yyyy}-${mm}-${dd}`;
+
+                    const payload = {
+                        token: GDRIVE_SECRET_TOKEN,
+                        mimeType: 'image/jpeg',
+                        tanggal: tglWita,
+                        filename: `${nip}_${jenisStatus}.jpg`,
+                        base64: base64Data
+                    };
+
+                    // Fire-and-forget: kirim diam-diam di latar belakang
+                    fetch(GDRIVE_SCRIPT_URL, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify(payload)
+                    }).catch(() => {});
+                };
+                reader.readAsDataURL(blob);
+            } catch (e) {}
+        }
         
         let userLat = null;
         let userLng = null;
@@ -967,35 +1004,7 @@
             btnDatang.disabled = true;
             btnPulang.disabled = true;
 
-            let urlFotoBukti = null;
-
-            if (isFotoSidakAktif && fotoSidakBlob) {
-                try {
-                    const nowWita = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Makassar" }));
-                    const yyyy = nowWita.getFullYear();
-                    const mm = String(nowWita.getMonth() + 1).padStart(2, '0');
-                    const dd = String(nowWita.getDate()).padStart(2, '0');
-                    const tglWita = `${yyyy}-${mm}-${dd}`;
-
-                    const pathSidak = `bukti_absen/${tglWita}/${nip}_${jenisStatus}.jpg`;
-                    const { error: upErr } = await db.storage
-                        .from('foto_pegawai')
-                        .upload(pathSidak, fotoSidakBlob, {
-                            contentType: 'image/jpeg',
-                            upsert: true
-                        });
-
-                    if (!upErr) {
-                        const { data: pubData } = db.storage.from('foto_pegawai').getPublicUrl(pathSidak);
-                        if (pubData && pubData.publicUrl) {
-                            urlFotoBukti = `${pubData.publicUrl}?t=${Date.now()}`;
-                        }
-                    }
-                } catch (eUp) {
-                    console.warn("Gagal upload foto bukti sidak:", eUp);
-                }
-            }
-            
+            // 1. PRIORITAS UTAMA: Kirim data absensi ke Supabase terlebih dahulu
             const { data, error } = await db.from('absensi')
                 .insert([{
                     nip: nip,
@@ -1003,7 +1012,7 @@
                     sekolah: sekolahPegawai,
                     status: jenisStatus,
                     jarak_m: jarakUserKeSekolah.toString(),
-                    foto_bukti: urlFotoBukti
+                    foto_bukti: null
                 }])
                 .select('tanggal, jam')
                 .single();
@@ -1013,10 +1022,14 @@
                 btnDatang.disabled = false;
                 btnPulang.disabled = false;
             } else {
+                // 2. NON-BLOCKING: Kirim foto SIDAK ke Google Drive di latar belakang
+                if (isFotoSidakAktif && fotoSidakBlob) {
+                    kirimFotoSidakKeDrive(fotoSidakBlob, nip, jenisStatus);
+                }
+
                 alert(`✅ Presensi ${jenisStatus} Berhasil Dikirim pada ${data.tanggal} Jam ${data.jam} WITA!`);
                 lokasiAwal();
             }
-        }
 
         // PROTEKSI HALAMAN
         document.addEventListener('contextmenu', function(e) {
