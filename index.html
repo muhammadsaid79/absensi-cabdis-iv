@@ -247,7 +247,7 @@
         // ==========================================
         // KONFIGURASI GOOGLE DRIVE SIDAK (APPS SCRIPT)
         // ==========================================
-        const GDRIVE_SCRIPT_URL = '[https://script.google.com/macros/s/AKfycbx7Dc1mHFIT83GRIuLt9h2NK5lJpZ0LqWkNK9md0Wp3K7wxLQqUG0nc3OcQy12xpLsr/exec](https://script.google.com/macros/s/AKfycbx7Dc1mHFIT83GRIuLt9h2NK5lJpZ0LqWkNK9md0Wp3K7wxLQqUG0nc3OcQy12xpLsr/exec)';
+        const GDRIVE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx7Dc1mHFIT83GRIuLt9h2NK5lJpZ0LqWkNK9md0Wp3K7wxLQqUG0nc3OcQy12xpLsr/exec';
         const GDRIVE_SECRET_TOKEN = 'PATUH_CABDIS4_2026_x9K2mPqR';
 
         function kirimFotoSidakKeDrive(blob, nip, jenisStatus) {
@@ -1030,6 +1030,7 @@
                 alert(`✅ Presensi ${jenisStatus} Berhasil Dikirim pada ${data.tanggal} Jam ${data.jam} WITA!`);
                 lokasiAwal();
             }
+        }
 
         // PROTEKSI HALAMAN
         document.addEventListener('contextmenu', function(e) {
